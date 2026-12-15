@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Isolated Free Fire esports tournament workspace with scoring rules, Champion Rush engine configuration, and banner branding.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "name": { "type": "string", "description": "Tournament display name" },
+        "tagline": { "type": "string", "description": "Subtitle or season label" },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED", "ARCHIVED"] },
+        "logoBase64": { "type": "string", "description": "Optional compressed tournament logo data URI" },
+        "maxTeams": { "type": "integer", "description": "Configured team slot capacity (2-48)" },
+        "maxMatches": { "type": "integer", "description": "Configured maximum matches (1-50)" },
+        "killPointValue": { "type": "number", "description": "Points per elimination" },
+        "placementPoints": { "type": "array", "description": "Ordered placement point values by rank" },
+        "tieBreakerOrder": { "type": "array", "description": "Ordered tie-breaker keys" },
+        "championRushEnabled": { "type": "boolean" },
+        "targetPoints": { "type": "integer", "description": "Champion Rush target points threshold" },
+        "championRushStartMatch": { "type": "integer", "description": "Match number when Champion Rush begins" },
+        "sameMatchBooyahEligible": { "type": "boolean" },
+        "fallbackChampionRule": { "type": "string", "enum": ["HIGHEST_POINTS", "MOST_BOOYAHS", "MOST_KILLS"] },
+        "mvpTieBreaker": { "type": "string", "enum": ["HIGHEST_AVG_KILLS", "MOST_MATCHES", "TEAM_RANK"] },
+        "championTeamId": { "type": "string", "description": "Declared Champion team document ID if locked" },
+        "championLocked": { "type": "boolean" },
+        "bannerTheme": { "type": "string", "enum": ["OBSIDIAN_GOLD", "CYBER_NEON", "ROYAL_EMBER", "CRIMSON_ELITE"] },
+        "bannerFontStyle": { "type": "string", "enum": ["ESPORTS_BOLD", "CYBER_TECH", "CLASSIC_PRO"] },
+        "bannerTextAlignment": { "type": "string", "enum": ["LEFT", "CENTER", "RIGHT"] },
+        "bannerLogoPosition": { "type": "string", "enum": ["TOP_LEFT", "TOP_CENTER", "TOP_RIGHT"] },
+        "bannerAccentHex": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId", "name", "tagline", "status", "maxTeams", "maxMatches",
+        "killPointValue", "placementPoints", "tieBreakerOrder",
+        "championRushEnabled", "targetPoints", "championRushStartMatch",
+        "sameMatchBooyahEligible", "fallbackChampionRule", "mvpTieBreaker",
+        "championLocked", "bannerTheme", "bannerFontStyle",
+        "bannerTextAlignment", "bannerLogoPosition", "bannerAccentHex",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Registered esports squad belonging exclusively to one tournament, with logo and up to 5 players (4 main + 1 sub).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "tournamentId": { "type": "string" },
+        "name": { "type": "string" },
+        "tag": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "players": { "type": "array", "description": "Up to 5 player objects (4 MAIN + 1 SUB)" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tournamentId", "name", "tag", "players", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Individual match result record with team placements, player eliminations, calculated points, and Champion Rush events.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "tournamentId": { "type": "string" },
+        "matchNumber": { "type": "integer" },
+        "mapName": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["MANUAL", "AI_OCR", "HYBRID"] },
+        "screenshotCount": { "type": "integer" },
+        "booyahTeamId": { "type": "string" },
+        "booyahTeamName": { "type": "string" },
+        "entries": { "type": "array" },
+        "championRushEvents": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "tournamentId", "matchNumber", "mapName", "sourceType",
+        "screenshotCount", "booyahTeamName", "entries", "championRushEvents",
+        "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable change history log for match entries, OCR confirmations, scoring edits, and Champion Rush declarations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "tournamentId": { "type": "string" },
+        "action": { "type": "string" },
+        "summary": { "type": "string" },
+        "matchNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tournamentId", "action", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "User-isolated tournaments"
+    },
+    "/users/{userId}/tournaments/{tournamentId}/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Teams scoped inside a specific tournament"
+    },
+    "/users/{userId}/tournaments/{tournamentId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Match records scoped inside a specific tournament"
+    },
+    "/users/{userId}/tournaments/{tournamentId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit trail scoped inside a specific tournament"
+    }
+  }
+}

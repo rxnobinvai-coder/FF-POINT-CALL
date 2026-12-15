@@ -1,0 +1,6 @@
+{
+  "name": "FF Point Call",
+  "description": "FF Point Call — Free Fire Esports Tournament Management System with AI screenshot OCR, Champion Rush engine, live point tables, MVP tracking, and high-res banner exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

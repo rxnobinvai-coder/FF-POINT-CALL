@@ -1,0 +1,234 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll([
+          'userId', 'name', 'tagline', 'status', 'maxTeams', 'maxMatches',
+          'killPointValue', 'placementPoints', 'tieBreakerOrder',
+          'championRushEnabled', 'targetPoints', 'championRushStartMatch',
+          'sameMatchBooyahEligible', 'fallbackChampionRule', 'mvpTieBreaker',
+          'championLocked', 'bannerTheme', 'bannerFontStyle',
+          'bannerTextAlignment', 'bannerLogoPosition', 'bannerAccentHex',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'name', 'tagline', 'status', 'logoBase64', 'maxTeams', 'maxMatches',
+          'killPointValue', 'placementPoints', 'tieBreakerOrder',
+          'championRushEnabled', 'targetPoints', 'championRushStartMatch',
+          'sameMatchBooyahEligible', 'fallbackChampionRule', 'mvpTieBreaker',
+          'championTeamId', 'championLocked', 'bannerTheme', 'bannerFontStyle',
+          'bannerTextAlignment', 'bannerLogoPosition', 'bannerAccentHex',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.tagline is string && data.tagline.size() <= 140 &&
+        data.status in ['ACTIVE', 'COMPLETED', 'ARCHIVED'] &&
+        (!('logoBase64' in data) || data.logoBase64 == null || (data.logoBase64 is string && data.logoBase64.size() <= 160000)) &&
+        data.maxTeams is int && data.maxTeams >= 2 && data.maxTeams <= 48 &&
+        data.maxMatches is int && data.maxMatches >= 1 && data.maxMatches <= 50 &&
+        (data.killPointValue is int || data.killPointValue is float) && data.killPointValue >= 0 && data.killPointValue <= 10 &&
+        data.placementPoints is list && data.placementPoints.size() >= 1 && data.placementPoints.size() <= 48 &&
+        (data.placementPoints[0] is int || data.placementPoints[0] is float) &&
+        data.tieBreakerOrder is list && data.tieBreakerOrder.size() >= 1 && data.tieBreakerOrder.size() <= 6 &&
+        data.tieBreakerOrder[0] is string &&
+        data.championRushEnabled is bool &&
+        data.targetPoints is int && data.targetPoints >= 1 && data.targetPoints <= 1000 &&
+        data.championRushStartMatch is int && data.championRushStartMatch >= 1 && data.championRushStartMatch <= 50 &&
+        data.sameMatchBooyahEligible is bool &&
+        data.fallbackChampionRule in ['HIGHEST_POINTS', 'MOST_BOOYAHS', 'MOST_KILLS'] &&
+        data.mvpTieBreaker in ['HIGHEST_AVG_KILLS', 'MOST_MATCHES', 'TEAM_RANK'] &&
+        (!('championTeamId' in data) || data.championTeamId == null || (data.championTeamId is string && data.championTeamId.size() <= 128)) &&
+        data.championLocked is bool &&
+        data.bannerTheme in ['OBSIDIAN_GOLD', 'CYBER_NEON', 'ROYAL_EMBER', 'CRIMSON_ELITE'] &&
+        data.bannerFontStyle in ['ESPORTS_BOLD', 'CYBER_TECH', 'CLASSIC_PRO'] &&
+        data.bannerTextAlignment in ['LEFT', 'CENTER', 'RIGHT'] &&
+        data.bannerLogoPosition in ['TOP_LEFT', 'TOP_CENTER', 'TOP_RIGHT'] &&
+        data.bannerAccentHex is string && data.bannerAccentHex.size() >= 4 && data.bannerAccentHex.size() <= 16 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTeam(data, tId) {
+      return data.keys().hasAll(['userId', 'tournamentId', 'name', 'tag', 'players', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'tournamentId', 'name', 'tag', 'logoBase64', 'players', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.tournamentId == tId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.tag is string && data.tag.size() <= 10 &&
+        (!('logoBase64' in data) || data.logoBase64 == null || (data.logoBase64 is string && data.logoBase64.size() <= 160000)) &&
+        data.players is list && data.players.size() <= 5 &&
+        (data.players.size() == 0 || data.players[0] is map) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatchRecord(data, tId) {
+      return data.keys().hasAll([
+          'userId', 'tournamentId', 'matchNumber', 'mapName', 'sourceType',
+          'screenshotCount', 'booyahTeamName', 'entries', 'championRushEvents',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'tournamentId', 'matchNumber', 'mapName', 'sourceType',
+          'screenshotCount', 'booyahTeamId', 'booyahTeamName', 'entries',
+          'championRushEvents', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.tournamentId == tId &&
+        data.matchNumber is int && data.matchNumber >= 1 && data.matchNumber <= 100 &&
+        data.mapName is string && data.mapName.size() <= 40 &&
+        data.sourceType in ['MANUAL', 'AI_OCR', 'HYBRID'] &&
+        data.screenshotCount is int && data.screenshotCount >= 0 && data.screenshotCount <= 20 &&
+        (!('booyahTeamId' in data) || data.booyahTeamId == null || (data.booyahTeamId is string && data.booyahTeamId.size() <= 128)) &&
+        data.booyahTeamName is string && data.booyahTeamName.size() <= 60 &&
+        data.entries is list && data.entries.size() <= 48 &&
+        (data.entries.size() == 0 || data.entries[0] is map) &&
+        data.championRushEvents is list && data.championRushEvents.size() <= 50 &&
+        (data.championRushEvents.size() == 0 || data.championRushEvents[0] is string) &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data, tId) {
+      return data.keys().hasAll(['userId', 'tournamentId', 'action', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'tournamentId', 'action', 'summary', 'matchNumber', 'createdAt']) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.tournamentId == tId &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 40 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        (!('matchNumber' in data) || data.matchNumber == null || (data.matchNumber is int && data.matchNumber >= 1 && data.matchNumber <= 100)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/tournaments/{tournamentId} {
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow get: if isSignedIn() && isValidId(tournamentId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+        isValidId(tournamentId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        isValidTournament(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(tournamentId) &&
+        request.auth.uid == userId &&
+        isValidTournament(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'tagline', 'logoBase64', 'maxTeams', 'maxMatches',
+            'killPointValue', 'placementPoints', 'tieBreakerOrder',
+            'championRushEnabled', 'targetPoints', 'championRushStartMatch',
+            'sameMatchBooyahEligible', 'fallbackChampionRule', 'mvpTieBreaker',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'championTeamId', 'championLocked', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'bannerTheme', 'bannerFontStyle', 'bannerTextAlignment',
+            'bannerLogoPosition', 'bannerAccentHex', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isSignedIn() && isValidId(tournamentId) && request.auth.uid == userId;
+
+      match /teams/{teamId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(tournamentId) && isValidId(teamId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(tournamentId) &&
+          isValidId(teamId) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          isValidTeam(incoming(), tournamentId) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/tournaments/$(tournamentId));
+
+        allow update: if isSignedIn() &&
+          isValidId(tournamentId) &&
+          isValidId(teamId) &&
+          request.auth.uid == userId &&
+          isValidTeam(incoming(), tournamentId) &&
+          incoming().userId == existing().userId &&
+          incoming().tournamentId == existing().tournamentId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'tag', 'logoBase64', 'players', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidId(tournamentId) && isValidId(teamId) && request.auth.uid == userId;
+      }
+
+      match /matches/{matchId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(tournamentId) && isValidId(matchId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(tournamentId) &&
+          isValidId(matchId) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          isValidMatchRecord(incoming(), tournamentId) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/tournaments/$(tournamentId));
+
+        allow update: if isSignedIn() &&
+          isValidId(tournamentId) &&
+          isValidId(matchId) &&
+          request.auth.uid == userId &&
+          isValidMatchRecord(incoming(), tournamentId) &&
+          incoming().userId == existing().userId &&
+          incoming().tournamentId == existing().tournamentId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'matchNumber', 'mapName', 'sourceType', 'screenshotCount',
+            'booyahTeamId', 'booyahTeamName', 'entries', 'championRushEvents',
+            'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidId(tournamentId) && isValidId(matchId) && request.auth.uid == userId;
+      }
+
+      match /auditLogs/{logId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(tournamentId) && isValidId(logId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(tournamentId) &&
+          isValidId(logId) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          isValidAuditLog(incoming(), tournamentId) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/tournaments/$(tournamentId));
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(tournamentId) && isValidId(logId) && request.auth.uid == userId;
+      }
+    }
+  }
+}
